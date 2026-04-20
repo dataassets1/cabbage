@@ -1,0 +1,588 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0f5132" />
+<title>Grocery List</title>
+<style>
+  :root {
+    --bg: #f6f7f5;
+    --surface: #ffffff;
+    --border: #e3e6e1;
+    --text: #1c2a24;
+    --muted: #6a7570;
+    --accent: #0f5132;
+    --accent-soft: #e6f1ea;
+    --danger: #b02a37;
+
+    --dark-green: #0b6b3a;   /* healthiest */
+    --green:      #4caf50;   /* healthy    */
+    --yellow:     #e6b800;   /* treat      */
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 16px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button { font: inherit; color: inherit; }
+
+  header.app {
+    position: sticky; top: 0; z-index: 10;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: env(safe-area-inset-top) 16px 0;
+  }
+  .titlebar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 0 8px;
+  }
+  .titlebar h1 {
+    margin: 0; font-size: 18px; font-weight: 600; letter-spacing: .2px;
+  }
+  .counts {
+    font-size: 13px; color: var(--muted);
+  }
+  .counts b { color: var(--accent); font-weight: 600; }
+
+  .tabs {
+    display: flex; gap: 4px; padding-bottom: 8px;
+  }
+  .tab {
+    flex: 1; padding: 10px 12px; border: 1px solid var(--border);
+    background: var(--surface); border-radius: 10px;
+    cursor: pointer; font-weight: 500; color: var(--muted);
+  }
+  .tab.active {
+    background: var(--accent); color: #fff; border-color: var(--accent);
+  }
+
+  main {
+    max-width: 720px; margin: 0 auto; padding: 12px 12px 120px;
+  }
+
+  .toolbar {
+    display: flex; gap: 8px; margin-bottom: 12px;
+  }
+  .toolbar input[type="search"] {
+    flex: 1; padding: 10px 12px; border: 1px solid var(--border);
+    border-radius: 10px; background: var(--surface); font-size: 15px;
+    outline: none;
+  }
+  .toolbar input[type="search"]:focus { border-color: var(--accent); }
+  .btn {
+    padding: 10px 14px; border: 1px solid var(--border); border-radius: 10px;
+    background: var(--surface); cursor: pointer; font-weight: 500;
+  }
+  .btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .btn.ghost   { background: transparent; }
+  .btn:active  { transform: translateY(1px); }
+
+  .category {
+    margin: 16px 0 8px; display: flex; align-items: baseline; gap: 8px;
+  }
+  .category h2 {
+    margin: 0; font-size: 13px; text-transform: uppercase; letter-spacing: .8px;
+    color: var(--muted); font-weight: 700;
+  }
+  .category .count { font-size: 12px; color: var(--muted); }
+
+  .list { display: flex; flex-direction: column; gap: 6px; }
+  .item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 12px; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 10px;
+    cursor: pointer; user-select: none;
+    transition: transform .12s ease, opacity .25s ease, background .15s ease;
+  }
+  .item:hover { background: #fafbf9; }
+  .item .dot {
+    width: 12px; height: 12px; border-radius: 50%; flex: 0 0 12px;
+    box-shadow: 0 0 0 2px rgba(0,0,0,.05) inset;
+  }
+  .item .name { flex: 1; font-size: 15.5px; }
+  .item .meta { font-size: 12px; color: var(--muted); }
+  .item .action {
+    border: 1px solid var(--border); background: #fff; border-radius: 8px;
+    padding: 6px 10px; font-size: 13px; color: var(--muted);
+  }
+  .item.on-list { background: var(--accent-soft); border-color: #cfe3d7; }
+  .item.on-list .action { color: var(--accent); border-color: #cfe3d7; }
+  .item.removing { opacity: 0; transform: scale(.97); }
+
+  /* store mode: tap to buy (checkbox feel) */
+  .shop-item { padding: 14px 12px; }
+  .shop-item .name { font-weight: 500; }
+  .shop-item .tick {
+    width: 22px; height: 22px; border-radius: 50%;
+    border: 2px solid var(--border); display: inline-flex;
+    align-items: center; justify-content: center; color: transparent;
+    font-size: 14px;
+  }
+  .shop-item:hover .tick { border-color: var(--accent); color: var(--accent); }
+  .shop-item.bought .tick { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .shop-item.bought .name { text-decoration: line-through; color: var(--muted); }
+
+  .empty {
+    text-align: center; color: var(--muted); padding: 40px 20px;
+    border: 1px dashed var(--border); border-radius: 12px; background: var(--surface);
+  }
+  .empty h3 { margin: 0 0 6px; color: var(--text); }
+  .empty p  { margin: 0; font-size: 14px; }
+
+  /* add form */
+  dialog.sheet {
+    border: none; padding: 0; border-radius: 14px; width: min(92vw, 420px);
+    box-shadow: 0 20px 60px rgba(0,0,0,.18);
+  }
+  dialog.sheet::backdrop { background: rgba(0,0,0,.35); }
+  .sheet-body { padding: 18px; }
+  .sheet h3 { margin: 0 0 12px; font-size: 16px; }
+  .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+  .field label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; }
+  .field input, .field select {
+    padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px;
+    background: var(--surface); font-size: 15px; outline: none;
+  }
+  .field input:focus, .field select:focus { border-color: var(--accent); }
+  .priority-picker { display: flex; gap: 8px; }
+  .priority-picker label {
+    flex: 1; display: flex; align-items: center; gap: 8px; cursor: pointer;
+    padding: 10px; border: 1px solid var(--border); border-radius: 10px;
+    font-size: 13px; color: var(--text); text-transform: none; letter-spacing: 0;
+  }
+  .priority-picker input { accent-color: var(--accent); }
+  .priority-picker .dot { width: 10px; height: 10px; border-radius: 50%; }
+  .sheet-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+
+  .footer-note {
+    text-align: center; color: var(--muted); font-size: 12px; padding: 20px 10px 0;
+  }
+  .legend {
+    display: flex; flex-wrap: wrap; gap: 10px 14px; padding: 8px 2px 0;
+    font-size: 12px; color: var(--muted);
+  }
+  .legend .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 6px; vertical-align: middle; }
+
+  /* floating action button */
+  .fab {
+    position: fixed; right: 18px; bottom: 22px; z-index: 9;
+    width: 56px; height: 56px; border-radius: 50%; border: none;
+    background: var(--accent); color: #fff; font-size: 28px; line-height: 1;
+    box-shadow: 0 8px 20px rgba(15,81,50,.35); cursor: pointer;
+  }
+  .fab:active { transform: translateY(1px); }
+
+  .toolbtn-row { display: flex; gap: 6px; }
+  .linkbtn {
+    background: none; border: none; color: var(--muted); cursor: pointer;
+    font-size: 13px; padding: 6px 8px;
+  }
+  .linkbtn:hover { color: var(--danger); }
+</style>
+</head>
+<body>
+
+<header class="app">
+  <div class="titlebar">
+    <h1>🛒 Grocery List</h1>
+    <div class="counts" id="counts"></div>
+  </div>
+  <div class="tabs">
+    <button class="tab active" data-view="home">At Home</button>
+    <button class="tab" data-view="shop">At Store</button>
+  </div>
+</header>
+
+<main>
+  <!-- HOME VIEW -->
+  <section id="view-home">
+    <div class="toolbar">
+      <input id="search" type="search" placeholder="Search groceries…" autocomplete="off" />
+      <button class="btn primary" id="addBtn">+ Add</button>
+    </div>
+    <div class="legend">
+      <span><span class="dot" style="background:var(--dark-green)"></span>Healthiest</span>
+      <span><span class="dot" style="background:var(--green)"></span>Healthy</span>
+      <span><span class="dot" style="background:var(--yellow)"></span>Treat</span>
+    </div>
+    <div id="home-body"></div>
+  </section>
+
+  <!-- SHOP VIEW -->
+  <section id="view-shop" style="display:none">
+    <div class="toolbar">
+      <button class="btn ghost" id="clearListBtn">Clear list</button>
+      <div style="flex:1"></div>
+      <button class="btn" id="backHomeBtn">Back to list</button>
+    </div>
+    <div id="shop-body"></div>
+  </section>
+
+  <div class="footer-note">Saved in this browser. Works offline after first load.</div>
+</main>
+
+<button class="fab" id="fabAdd" title="Add grocery">+</button>
+
+<!-- Add/Edit grocery dialog -->
+<dialog class="sheet" id="addDialog">
+  <form method="dialog" class="sheet-body" id="addForm">
+    <h3 id="dialogTitle">Add grocery</h3>
+    <div class="field">
+      <label for="f-name">Name</label>
+      <input id="f-name" type="text" required maxlength="40" placeholder="e.g. Spinach" />
+    </div>
+    <div class="field">
+      <label for="f-cat">Category</label>
+      <input id="f-cat" list="cat-list" required maxlength="30" placeholder="e.g. Produce" />
+      <datalist id="cat-list"></datalist>
+    </div>
+    <div class="field">
+      <label>Priority</label>
+      <div class="priority-picker">
+        <label><input type="radio" name="pri" value="dark-green" checked /><span class="dot" style="background:var(--dark-green)"></span>Healthiest</label>
+        <label><input type="radio" name="pri" value="green" /><span class="dot" style="background:var(--green)"></span>Healthy</label>
+        <label><input type="radio" name="pri" value="yellow" /><span class="dot" style="background:var(--yellow)"></span>Treat</label>
+      </div>
+    </div>
+    <div class="sheet-actions">
+      <button class="btn ghost" value="cancel" type="button" id="cancelAdd">Cancel</button>
+      <button class="btn primary" value="ok" type="submit">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+/* ----------------------------- Data ----------------------------- */
+const STORAGE_KEY = "grocery-app-v1";
+
+// Starter set — categories commonly seen in supermarkets, health-priority colored.
+const DEFAULT_GROCERIES = [
+  // Produce
+  { name: "Spinach",        category: "Produce",     priority: "dark-green" },
+  { name: "Broccoli",       category: "Produce",     priority: "dark-green" },
+  { name: "Kale",           category: "Produce",     priority: "dark-green" },
+  { name: "Blueberries",    category: "Produce",     priority: "dark-green" },
+  { name: "Avocado",        category: "Produce",     priority: "dark-green" },
+  { name: "Apples",         category: "Produce",     priority: "green" },
+  { name: "Bananas",        category: "Produce",     priority: "green" },
+  { name: "Tomatoes",       category: "Produce",     priority: "green" },
+  { name: "Carrots",        category: "Produce",     priority: "green" },
+  { name: "Onions",         category: "Produce",     priority: "green" },
+  { name: "Potatoes",       category: "Produce",     priority: "green" },
+
+  // Dairy
+  { name: "Greek yogurt",   category: "Dairy",       priority: "dark-green" },
+  { name: "Milk",           category: "Dairy",       priority: "green" },
+  { name: "Cheese",         category: "Dairy",       priority: "green" },
+  { name: "Butter",         category: "Dairy",       priority: "yellow" },
+
+  // Bakery
+  { name: "Whole wheat bread", category: "Bakery",   priority: "green" },
+  { name: "White bread",    category: "Bakery",      priority: "yellow" },
+
+  // Meat & Fish
+  { name: "Salmon",         category: "Meat & Fish", priority: "dark-green" },
+  { name: "Eggs",           category: "Meat & Fish", priority: "dark-green" },
+  { name: "Chicken breast", category: "Meat & Fish", priority: "green" },
+  { name: "Bacon",          category: "Meat & Fish", priority: "yellow" },
+
+  // Pantry
+  { name: "Oats",           category: "Pantry",      priority: "dark-green" },
+  { name: "Olive oil",      category: "Pantry",      priority: "dark-green" },
+  { name: "Lentils",        category: "Pantry",      priority: "dark-green" },
+  { name: "Brown rice",     category: "Pantry",      priority: "green" },
+  { name: "Pasta",          category: "Pantry",      priority: "green" },
+
+  // Beverages
+  { name: "Water",          category: "Beverages",   priority: "dark-green" },
+  { name: "Coffee",         category: "Beverages",   priority: "green" },
+  { name: "Soda",           category: "Beverages",   priority: "yellow" },
+
+  // Snacks
+  { name: "Mixed nuts",     category: "Snacks",      priority: "dark-green" },
+  { name: "Dark chocolate", category: "Snacks",      priority: "green" },
+  { name: "Chips",          category: "Snacks",      priority: "yellow" },
+];
+
+const CATEGORY_ORDER = [
+  "Produce", "Bakery", "Dairy", "Meat & Fish",
+  "Pantry", "Frozen", "Beverages", "Snacks", "Household", "Other"
+];
+const PRIORITY_ORDER = { "dark-green": 0, "green": 1, "yellow": 2 };
+
+function uid() {
+  return "g_" + Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-3);
+}
+
+function load() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) throw new Error("empty");
+    const data = JSON.parse(raw);
+    if (!data.groceries || !Array.isArray(data.groceries)) throw new Error("bad");
+    return data;
+  } catch {
+    const groceries = DEFAULT_GROCERIES.map(g => ({ id: uid(), ...g }));
+    const data = { groceries, list: [] };
+    save(data);
+    return data;
+  }
+}
+function save(d) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(d));
+}
+
+let state = load();
+
+/* ----------------------------- Helpers ----------------------------- */
+function allCategories() {
+  const fromData = [...new Set(state.groceries.map(g => g.category))];
+  const ordered = CATEGORY_ORDER.filter(c => fromData.includes(c));
+  const extras = fromData.filter(c => !CATEGORY_ORDER.includes(c)).sort();
+  return [...ordered, ...extras];
+}
+function groupBy(items, key) {
+  const map = {};
+  items.forEach(i => { (map[i[key]] ||= []).push(i); });
+  return map;
+}
+function priorityColor(p) {
+  return p === "dark-green" ? "var(--dark-green)"
+       : p === "yellow"     ? "var(--yellow)"
+       : "var(--green)";
+}
+function priorityLabel(p) {
+  return p === "dark-green" ? "Healthiest"
+       : p === "yellow"     ? "Treat"
+       : "Healthy";
+}
+
+/* ----------------------------- Views ----------------------------- */
+const $ = sel => document.querySelector(sel);
+const tabs = document.querySelectorAll(".tab");
+const viewHome = $("#view-home");
+const viewShop = $("#view-shop");
+const homeBody = $("#home-body");
+const shopBody = $("#shop-body");
+const searchInput = $("#search");
+const countsEl = $("#counts");
+
+function setView(v) {
+  tabs.forEach(t => t.classList.toggle("active", t.dataset.view === v));
+  viewHome.style.display = v === "home" ? "" : "none";
+  viewShop.style.display = v === "shop" ? "" : "none";
+  if (v === "shop") renderShop(); else renderHome();
+}
+tabs.forEach(t => t.addEventListener("click", () => setView(t.dataset.view)));
+$("#backHomeBtn").addEventListener("click", () => setView("home"));
+
+function updateCounts() {
+  const n = state.list.length;
+  countsEl.innerHTML = n
+    ? `<b>${n}</b> item${n === 1 ? "" : "s"} on list`
+    : `No items on list`;
+}
+
+function renderHome() {
+  const q = (searchInput.value || "").trim().toLowerCase();
+  const onList = new Set(state.list);
+
+  const items = state.groceries
+    .filter(g => !q || g.name.toLowerCase().includes(q) || g.category.toLowerCase().includes(q))
+    .sort((a, b) => {
+      const p = PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority];
+      if (p !== 0) return p;
+      return a.name.localeCompare(b.name);
+    });
+
+  const grouped = groupBy(items, "category");
+  const cats = allCategories().filter(c => grouped[c]);
+
+  homeBody.innerHTML = "";
+  if (!items.length) {
+    homeBody.innerHTML = `<div class="empty"><h3>Nothing found</h3><p>Try a different search, or tap <b>+ Add</b> to create it.</p></div>`;
+    updateCounts();
+    return;
+  }
+
+  cats.forEach(cat => {
+    const header = document.createElement("div");
+    header.className = "category";
+    header.innerHTML = `<h2>${escapeHtml(cat)}</h2><span class="count">${grouped[cat].length}</span>`;
+    homeBody.appendChild(header);
+
+    const list = document.createElement("div");
+    list.className = "list";
+    grouped[cat].forEach(g => {
+      const isOn = onList.has(g.id);
+      const row = document.createElement("div");
+      row.className = "item" + (isOn ? " on-list" : "");
+      row.dataset.id = g.id;
+      row.innerHTML = `
+        <span class="dot" style="background:${priorityColor(g.priority)}" title="${priorityLabel(g.priority)}"></span>
+        <span class="name">${escapeHtml(g.name)}</span>
+        <span class="meta">${priorityLabel(g.priority)}</span>
+        <button class="action" aria-label="${isOn ? "Remove from list" : "Add to list"}">${isOn ? "On list ✓" : "Add"}</button>
+        <button class="linkbtn" data-del="${g.id}" title="Delete grocery" aria-label="Delete">✕</button>
+      `;
+      row.addEventListener("click", (e) => {
+        if (e.target.dataset.del) {
+          if (confirm(`Delete "${g.name}" from your groceries?`)) {
+            state.groceries = state.groceries.filter(x => x.id !== g.id);
+            state.list = state.list.filter(x => x !== g.id);
+            save(state); renderHome();
+          }
+          return;
+        }
+        toggleOnList(g.id);
+      });
+      list.appendChild(row);
+    });
+    homeBody.appendChild(list);
+  });
+
+  updateCounts();
+}
+
+function toggleOnList(id) {
+  const i = state.list.indexOf(id);
+  if (i === -1) state.list.push(id);
+  else state.list.splice(i, 1);
+  save(state);
+  renderHome();
+}
+
+function renderShop() {
+  const items = state.list
+    .map(id => state.groceries.find(g => g.id === id))
+    .filter(Boolean);
+
+  shopBody.innerHTML = "";
+
+  if (!items.length) {
+    shopBody.innerHTML = `<div class="empty"><h3>Your list is empty</h3><p>Go to <b>At Home</b> and tap items to add them.</p></div>`;
+    updateCounts();
+    return;
+  }
+
+  // sort inside category by priority then name
+  items.sort((a, b) => {
+    const p = PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority];
+    if (p !== 0) return p;
+    return a.name.localeCompare(b.name);
+  });
+
+  const grouped = groupBy(items, "category");
+  const cats = allCategories().filter(c => grouped[c]);
+
+  cats.forEach(cat => {
+    const header = document.createElement("div");
+    header.className = "category";
+    header.innerHTML = `<h2>${escapeHtml(cat)}</h2><span class="count">${grouped[cat].length}</span>`;
+    shopBody.appendChild(header);
+
+    const list = document.createElement("div");
+    list.className = "list";
+    grouped[cat].forEach(g => {
+      const row = document.createElement("div");
+      row.className = "item shop-item";
+      row.dataset.id = g.id;
+      row.innerHTML = `
+        <span class="tick" aria-hidden="true">✓</span>
+        <span class="dot" style="background:${priorityColor(g.priority)}"></span>
+        <span class="name">${escapeHtml(g.name)}</span>
+      `;
+      row.addEventListener("click", () => markBought(row, g.id));
+      list.appendChild(row);
+    });
+    shopBody.appendChild(list);
+  });
+
+  updateCounts();
+}
+
+function markBought(row, id) {
+  row.classList.add("bought");
+  // remove after a short animation so the user sees confirmation
+  setTimeout(() => {
+    row.classList.add("removing");
+    setTimeout(() => {
+      state.list = state.list.filter(x => x !== id);
+      save(state);
+      renderShop();
+    }, 240);
+  }, 180);
+}
+
+/* ----------------------------- Add grocery ----------------------------- */
+const dialog = $("#addDialog");
+const form = $("#addForm");
+const catList = $("#cat-list");
+
+function refreshCategoryDatalist() {
+  catList.innerHTML = allCategories().map(c => `<option value="${escapeAttr(c)}"></option>`).join("");
+}
+function openAdd() {
+  refreshCategoryDatalist();
+  form.reset();
+  form.querySelector('input[name="pri"][value="dark-green"]').checked = true;
+  if (typeof dialog.showModal === "function") dialog.showModal();
+  else dialog.setAttribute("open", "");
+  setTimeout(() => $("#f-name").focus(), 30);
+}
+$("#addBtn").addEventListener("click", openAdd);
+$("#fabAdd").addEventListener("click", openAdd);
+$("#cancelAdd").addEventListener("click", () => dialog.close());
+
+form.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const name = $("#f-name").value.trim();
+  const category = $("#f-cat").value.trim() || "Other";
+  const priority = form.querySelector('input[name="pri"]:checked').value;
+  if (!name) return;
+  // dedupe by name+category
+  const existing = state.groceries.find(
+    g => g.name.toLowerCase() === name.toLowerCase() && g.category.toLowerCase() === category.toLowerCase()
+  );
+  if (existing) {
+    if (!state.list.includes(existing.id)) state.list.push(existing.id);
+  } else {
+    const g = { id: uid(), name, category, priority };
+    state.groceries.push(g);
+    state.list.push(g.id);
+  }
+  save(state);
+  dialog.close();
+  renderHome();
+});
+
+/* ----------------------------- Search ----------------------------- */
+searchInput.addEventListener("input", renderHome);
+
+/* ----------------------------- Clear list ----------------------------- */
+$("#clearListBtn").addEventListener("click", () => {
+  if (!state.list.length) return;
+  if (confirm("Clear the whole shopping list?")) {
+    state.list = []; save(state); renderShop();
+  }
+});
+
+/* ----------------------------- Utils ----------------------------- */
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[c]));
+}
+function escapeAttr(s) { return escapeHtml(s); }
+
+/* ----------------------------- Init ----------------------------- */
+renderHome();
+updateCounts();
+</script>
+</body>
+</html>
